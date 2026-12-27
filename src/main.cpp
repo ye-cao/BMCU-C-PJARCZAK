@@ -205,15 +205,16 @@ static void th_sensor_update_filament(void)
 {
     int16_t  temp_cc = 0;   /* 温度, 单位 0.01°C */
     uint16_t humi_cc = 0;   /* 湿度, 单位 0.01%RH */
-    const uint8_t ok = th_sensor_read(&temp_cc, &humi_cc);
+    /* 返回值：0=成功，非 0=失败（命名 err 以免被误读成 ok） */
+    const uint8_t err = th_sensor_read(&temp_cc, &humi_cc);
 
     _ams *a = &ams[BMCU_LOCAL_AMS_INDEX];
     for (uint8_t i = 0u; i < 4u; i++)
     {
         /* 厘单位转整数值: +50 再除 100, 与原 float 版 (x + 0.5f) 的取整行为等价 */
-        if (!ok)
+        if (!err)
             a->filament[i].compartment_temperature = (int8_t)((temp_cc + 50) / 100);
-        if (!ok)
+        if (!err)
             a->filament[i].compartment_humidity = (uint8_t)((humi_cc + 50u) / 100u);
     }
 }
@@ -329,7 +330,7 @@ int main(void)
         /* 通知诊断链路当前错误状态 */
         bmcu_link_set_control_error(error);
         /* 运行诊断链路服务（收发、日志、软复位） */
-        Motion_control_run(error);
+        bmcu_link_service();
         Flash_background_run();
         RGB_update();
 
@@ -355,7 +356,7 @@ int main(void)
                 th_sensor_is_online(),    /* 传感器是否在线 */
                 (int16_t)((int16_t)a->filament[0].compartment_temperature * 10),  /* 温度 0.1°C */
                 (uint16_t)((uint16_t)a->filament[0].compartment_humidity * 10u),  /* 湿度 0.1%RH */
-                true                      /* 通讯状态 */
+                th_sensor_is_online()     /* 通讯状态（取最近一次读取结果） */
             );
         }
 #endif

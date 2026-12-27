@@ -122,7 +122,8 @@ private:
     static inline bool s_ready = false;
 
     // 行缓存（去闪烁）：仅当内容变化才重写该行
-    static inline char s_line_buf[OLED_LINES][OLED_COLS + 1u];
+    // 多留 1 字节与 draw_aht20 的 thbuf 对齐（负温度行最长 17 字符 + NUL）
+    static inline char s_line_buf[OLED_LINES][OLED_COLS + 2u];
 
     // 页面轮询状态
     static inline oled_page s_page = oled_page::page_aht20;

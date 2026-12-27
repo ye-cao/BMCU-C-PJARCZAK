@@ -40,6 +40,8 @@ typedef enum {
 } th_type_t;
 
 static th_type_t detected_type = TH_NONE;
+/* 最近一次 th_sensor_read() 是否成功（0=成功），供 th_sensor_is_online() 使用 */
+static bool last_read_ok = false;
 
 /* ========== 通用 CRC-8（Sensirion / AHT20） ========== */
 static uint8_t crc8_sensirion(const uint8_t *data, uint32_t len)
@@ -376,17 +378,13 @@ static uint8_t try_bme280(void)
         bme_addr = addrs[i];
         if (bme280_read_calibration())
             return 0;
-        uint8_t ctrl_hum = 0x01;
-        uint8_t reg = 0xF2;
-        if (i2c2_write(bme_addr, &reg, 1))
+        /* 寄存器地址与数值须在同一个 I2C 写事务中发送（中间不能有 STOP），
+         * 否则新事务的首字节会被器件当作寄存器地址而不是数据。 */
+        uint8_t cfg_hum[2]  = {0xF2, 0x01};   /* ctrl_hum  = 湿度过采样 ×1 */
+        if (i2c2_write(bme_addr, cfg_hum, 2))
             continue;
-        if (i2c2_write(bme_addr, &ctrl_hum, 1))
-            continue;
-        uint8_t ctrl_meas = 0x27;
-        reg = 0xF4;
-        if (i2c2_write(bme_addr, &reg, 1))
-            continue;
-        if (i2c2_write(bme_addr, &ctrl_meas, 1))
+        uint8_t cfg_meas[2] = {0xF4, 0x27};   /* ctrl_meas = 温/气压过采样 ×1，normal 模式 */
+        if (i2c2_write(bme_addr, cfg_meas, 2))
             continue;
         return 1;
     }
@@ -435,16 +433,19 @@ void th_sensor_init(void)
 
 uint8_t th_sensor_read(int16_t *temperature_cc, uint16_t *humidity_cc)
 {
+    uint8_t rc;
     switch (detected_type)
     {
-        case TH_SHT4x:   return read_sht4x(temperature_cc, humidity_cc);
-        case TH_SHT3x:   return read_sht3x(temperature_cc, humidity_cc);
-        case TH_AHT20:   return read_aht20(temperature_cc, humidity_cc);
-        case TH_SI7021:  return read_si7021(temperature_cc, humidity_cc);
-        case TH_HDC1080: return read_hdc1080(temperature_cc, humidity_cc);
-        case TH_BME280:  return read_bme280(temperature_cc, humidity_cc);
-        default:         return 1;
+        case TH_SHT4x:   rc = read_sht4x(temperature_cc, humidity_cc);   break;
+        case TH_SHT3x:   rc = read_sht3x(temperature_cc, humidity_cc);   break;
+        case TH_AHT20:   rc = read_aht20(temperature_cc, humidity_cc);   break;
+        case TH_SI7021:  rc = read_si7021(temperature_cc, humidity_cc);  break;
+        case TH_HDC1080: rc = read_hdc1080(temperature_cc, humidity_cc); break;
+        case TH_BME280:  rc = read_bme280(temperature_cc, humidity_cc);  break;
+        default:         rc = 1u; break;
     }
+    last_read_ok = (rc == 0u);
+    return rc;
 }
 
 const char* th_sensor_name(void)
@@ -468,5 +469,5 @@ uint8_t th_sensor_is_present(void)
 
 uint8_t th_sensor_is_online(void)
 {
-    return (detected_type != TH_NONE) ? 1u : 0u;
+    return (detected_type != TH_NONE && last_read_ok) ? 1u : 0u;
 }

@@ -459,7 +459,8 @@ void SSD1306_OLED::draw_aht20(bool aht20_present, bool online, int16_t temperatu
     int16_t ti = temperature_dc;
     uint16_t hi = humidity_dc;
 
-    char thbuf[OLED_COLS + 1u];
+    /* 缓冲多留 1 字节：负温度会多出 '-' 号，整行最长 17 字符 + 结尾 NUL */
+    char thbuf[OLED_COLS + 2u];
     for (uint8_t i = 0; i < OLED_COLS; i++) thbuf[i] = ' ';
     thbuf[OLED_COLS] = 0;
     int n = 0;
@@ -477,6 +478,7 @@ void SSD1306_OLED::draw_aht20(bool aht20_present, bool online, int16_t temperatu
     thbuf[n++] = '.';
     thbuf[n++] = (char)('0' + (hi % 10));
     thbuf[n++] = '%';
+    thbuf[n] = 0;
     draw_line_if_changed(1, thbuf);
 
     /* 行2：通讯状态 */

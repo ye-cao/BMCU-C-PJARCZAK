@@ -286,7 +286,6 @@ void WS2812_class::set_RGB(uint8_t R, uint8_t G, uint8_t B, uint8_t index)
  */
 void WS2812_class::set_brightness(uint8_t b)
 {
-    if (b > 255u) b = 255u;
     if (b == brightness) return;
 
     brightness = b;

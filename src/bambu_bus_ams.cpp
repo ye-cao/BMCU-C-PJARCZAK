@@ -1329,8 +1329,8 @@ void get_package_online_detect(unsigned char *buf, int length)
     if (memcmp(online_detect_res + 7, buf + 7, 17) != 0)
         return;
 
-        have_registered = true;
-        online_detect_phase = 3u;
+    have_registered = true;
+    online_detect_phase = 3u;
 #endif
 
     bmcu_link_ams_registration_confirm();
